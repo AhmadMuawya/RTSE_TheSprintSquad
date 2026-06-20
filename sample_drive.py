@@ -242,23 +242,42 @@ def send_controls_task():
     #This is where you send the control commands to the car using the control_conn
     global control_conn
     if control_conn is None:
+        mock_state['start_time'] = None
         return
     
-    steering_input = 0.0
-    acceleration_input = 0.0
+    # Initialize start time on first connection
+    if mock_state['start_time'] is None:
+        mock_state['start_time'] = time.time()
+        print("[Mock Controls] Starting mock sequence: 2s Right, then alternate 3s Left / 3s Right.")
+
+    elapsed = time.time() - mock_state['start_time']
     
-    # Read manual keyboard inputs using the keyboard library
-    # Acceleration (W / Up Arrow for forward, S / Down Arrow for reverse)
-    if keyboard.is_pressed('w') or keyboard.is_pressed('up'):
-        acceleration_input = 1.0
-    elif keyboard.is_pressed('s') or keyboard.is_pressed('down'):
-        acceleration_input = -1.0
-        
-    # Steering (A / Left Arrow for left, D / Right Arrow for right)
-    if keyboard.is_pressed('a') or keyboard.is_pressed('left'):
-        steering_input = -1.0
-    elif keyboard.is_pressed('d') or keyboard.is_pressed('right'):
+    # Move forward continuously
+    acceleration_input = 1.0
+    
+    # Mock steering:
+    # 0.0 to 2.0s -> Right
+    # 2.0 to 5.0s -> Left
+    # 5.0 to 8.0s -> Right
+    # ... and so on
+    if elapsed < 2.0:
         steering_input = 1.0
+        dir_name = "RIGHT (Init)"
+    else:
+        cycle_time = (elapsed - 2.0) % 6.0
+        if cycle_time < 3.0:
+            steering_input = -1.0
+            dir_name = "LEFT"
+        else:
+            steering_input = 1.0
+            dir_name = "RIGHT"
+
+    # Log status once per second
+    if not hasattr(send_controls_task, "last_log"):
+        send_controls_task.last_log = 0.0
+    if time.time() - send_controls_task.last_log >= 1.0:
+        print(f"[Mock Controls] Elapsed: {elapsed:.1f}s | Direction: {dir_name} (steering={steering_input})")
+        send_controls_task.last_log = time.time()
 
     try:
         # Pack and send the control command
@@ -267,6 +286,7 @@ def send_controls_task():
     except Exception as e:
         print(f"Control send error: {e}")
         control_conn = None
+        mock_state['start_time'] = None
 
 
 # ---------------------------------------------------------
