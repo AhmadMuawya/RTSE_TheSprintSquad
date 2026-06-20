@@ -30,9 +30,9 @@ def create_yaml():
 def main():
     create_yaml()
     
-    # 1. Initialize YOLOv8 Nano model structure from scratch (no pretrained weights)
-    print("Initializing YOLOv8n from scratch...")
-    model = YOLO("yolov8n.yaml")
+    # 1. Initialize YOLOv8 Nano model structure with pretrained weights (transfer learning)
+    print("Initializing YOLOv8n with pretrained weights...")
+    model = YOLO("yolov8n.pt")
     
     # 2. Train the model
     # We specify imgsz=320 since the simulator uses 320x240 frames.
