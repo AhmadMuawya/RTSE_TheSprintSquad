@@ -8,8 +8,8 @@ import glob
 SPRITE_DIR = "Assets/Sprites"
 BACKGROUND_DIR = "backgrounds"
 OUTPUT_DIR = "dataset"
-NUM_TRAIN = 100
-NUM_VAL = 20
+NUM_TRAIN = 60
+NUM_VAL = 15
 
 # Sprite mapping to class IDs
 SPRITES_CONFIG = {
