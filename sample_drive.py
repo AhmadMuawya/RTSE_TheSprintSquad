@@ -284,6 +284,26 @@ def shift_B():
         print("[Controls] Acceleration state set to REVERSE/BRAKE (-1.0).")
 
 
+def goto_lane(target_lane):
+    """
+    Moves the car from the current lane to the target lane (1 to 5).
+    """
+    target_lane = max(1, min(5, target_lane))
+    with data_lock:
+        current_lane = shared_data['current_lane']
+        diff = target_lane - current_lane
+        if diff > 0:
+            print(f"[Controls] goto_lane({target_lane}) requested from lane {current_lane}. Enqueuing {diff} Right shifts.")
+            for _ in range(diff):
+                shift_R()
+        elif diff < 0:
+            print(f"[Controls] goto_lane({target_lane}) requested from lane {current_lane}. Enqueuing {abs(diff)} Left shifts.")
+            for _ in range(abs(diff)):
+                shift_L()
+        else:
+            print(f"[Controls] goto_lane({target_lane}) requested, but already in lane {current_lane}.")
+
+
 def send_controls_task():
     #This is where you send the control commands to the car using the control_conn
     global control_conn
