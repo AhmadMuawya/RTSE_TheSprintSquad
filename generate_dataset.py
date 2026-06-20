@@ -13,13 +13,13 @@ NUM_VAL = 15
 
 # Sprite mapping to class IDs
 SPRITES_CONFIG = {
-    "red.png": 0,
-    "green.png": 1,
-    "yellow.png": 2,
-    "unkown.png": 3,
-    "h8man2.png": 4,
-    "36254.png": 5,
-    "streetlights.png": 6
+    "streetlights.png": 0,  # chasing
+    "36254.png": 1,         # cop
+    "green.png": 2,         # green
+    "h8man2.png": 3,        # player
+    "red.png": 4,           # red
+    "unkown.png": 5,        # unkown
+    "yellow.png": 6         # yellow
 }
 
 def setup_dirs():

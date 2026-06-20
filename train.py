@@ -13,13 +13,13 @@ def create_yaml():
         "train": "images/train",
         "val": "images/val",
         "names": {
-            0: "red",
-            1: "green",
-            2: "yellow",
-            3: "unkown",
-            4: "h8man2",
-            5: "36254",
-            6: "streetlights"
+            0: "chasing",
+            1: "cop",
+            2: "green",
+            3: "player",
+            4: "red",
+            5: "unkown",
+            6: "yellow"
         }
     }
     
