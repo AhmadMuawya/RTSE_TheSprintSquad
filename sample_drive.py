@@ -330,33 +330,6 @@ def send_controls_task():
         acceleration_input = shared_data['current_accel']
         current_lane = shared_data['current_lane']
 
-        # Populate queue dynamically if empty to maintain the mock sequence
-        if len(steering_queue) == 0 and send_controls_task.current_pulse is None:
-            if not hasattr(send_controls_task, "initialized_mock"):
-                send_controls_task.initialized_mock = True
-                print("[Mock Sequence] Connection established. Initiating sequence: 2 rights.")
-                shift_R()
-                shift_R()
-            else:
-                # If we are in lane 4 or 5, we need to go left (3 lefts)
-                if current_lane >= 4:
-                    print(f"[Mock Sequence] Lane is {current_lane}. Enqueuing 3 lefts.")
-                    shift_L()
-                    shift_L()
-                    shift_L()
-                # If we are in lane 1 or 2, we need to go right (3 rights)
-                elif current_lane <= 2:
-                    print(f"[Mock Sequence] Lane is {current_lane}. Enqueuing 3 rights.")
-                    shift_R()
-                    shift_R()
-                    shift_R()
-                else:
-                    # Default fallback
-                    print(f"[Mock Sequence] Lane is {current_lane}. Defaulting: Enqueuing 3 lefts.")
-                    shift_L()
-                    shift_L()
-                    shift_L()
-
         # Process active steering pulse
         if send_controls_task.current_pulse is not None:
             steering_val, remaining_time = send_controls_task.current_pulse
