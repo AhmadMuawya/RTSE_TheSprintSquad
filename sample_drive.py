@@ -212,6 +212,17 @@ def processing_task():
         front_frame = shared_data['latest_front_frame']
     
     if front_frame is not None:
+        # Save backgrounds for training dataset
+        import os
+        if not os.path.exists('backgrounds'):
+            os.makedirs('backgrounds')
+        if not hasattr(processing_task, "bg_counter"):
+            processing_task.bg_counter = 0
+        processing_task.bg_counter += 1
+        if processing_task.bg_counter % 20 == 0:
+            cv2.imwrite(f"backgrounds/bg_{int(time.time()*1000)}.png", front_frame)
+            print(f"Saved background frame {processing_task.bg_counter}")
+
         # Make a copy to avoid modifying the original frame while it's being accessed elsewhere
         frame_to_process = front_frame.copy()
         
