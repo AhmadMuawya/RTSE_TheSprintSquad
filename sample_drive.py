@@ -215,8 +215,8 @@ def processing_task():
         # Make a copy to avoid modifying the original frame while it's being accessed elsewhere
         frame_to_process = front_frame.copy()
         
-        # Run YOLO inference
-        results = yolo_model(frame_to_process, verbose=False)
+        # Run YOLO inference with a lower confidence threshold for testing
+        results = yolo_model(frame_to_process, verbose=False, conf=0.1)
         
         # Draw bounding boxes (annotated frame)
         annotated_frame = results[0].plot()
