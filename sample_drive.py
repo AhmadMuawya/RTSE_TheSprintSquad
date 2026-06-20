@@ -289,58 +289,44 @@ def send_controls_task():
     global control_conn
     if control_conn is None:
         mock_state['start_time'] = None
+        if hasattr(send_controls_task, "current_pulse"):
+            send_controls_task.current_pulse = None
+            send_controls_task.last_run_time = None
         return
     
-    # Initialize start time on first connection
-    if mock_state['start_time'] is None:
-        mock_state['start_time'] = time.time()
-        print("[Mock Controls] Starting mock sequence: 2 rights, then 3 lefts, 3 rights, 3 lefts ... repeating.")
-
-    elapsed = time.time() - mock_state['start_time']
-    
-    # Move forward continuously
-    acceleration_input = 1.0
-    
-    # Each shift has a total duration of 0.5s (0.2s active command, 0.3s neutral)
-    SHIFT_DURATION = 0.5
-    PULSE_DURATION = 0.2
-    
-    shift_index = int(elapsed / SHIFT_DURATION)
-    time_in_shift = elapsed % SHIFT_DURATION
-    
-    # Determine direction for this shift index
-    if shift_index == 0:
-        direction = 1.0
-        dir_name = "RIGHT (Init 1)"
-    elif shift_index == 1:
-        direction = 1.0
-        dir_name = "RIGHT (Init 2)"
-    else:
-        j = shift_index - 2
-        if (j % 6) < 3:
-            direction = -1.0
-            dir_name = f"LEFT (Shift {j%6 + 1})"
-        else:
-            direction = 1.0
-            dir_name = f"RIGHT (Shift {j%6 - 2})"
-            
-    if time_in_shift < PULSE_DURATION:
-        steering_input = direction
-        state_name = dir_name
-    else:
-        steering_input = 0.0
-        state_name = f"NEUTRAL (after {dir_name})"
-
-    # Log status when transition happens
-    if not hasattr(send_controls_task, "last_shift_index"):
-        send_controls_task.last_shift_index = -1
-        send_controls_task.last_state_was_pulse = False
+    # Track time between executions
+    now = time.time()
+    if not hasattr(send_controls_task, "last_run_time") or send_controls_task.last_run_time is None:
+        send_controls_task.last_run_time = now
+        send_controls_task.current_pulse = None
         
-    is_pulse = (time_in_shift < PULSE_DURATION)
-    if (shift_index != send_controls_task.last_shift_index) or (is_pulse != send_controls_task.last_state_was_pulse):
-        print(f"[Mock Controls] Elapsed: {elapsed:.2f}s | Shift: {shift_index} | State: {state_name} (steering={steering_input})")
-        send_controls_task.last_shift_index = shift_index
-        send_controls_task.last_state_was_pulse = is_pulse
+    dt = now - send_controls_task.last_run_time
+    send_controls_task.last_run_time = now
+
+    with data_lock:
+        steering_queue = shared_data['steering_queue']
+        acceleration_input = shared_data['current_accel']
+
+        # Process active steering pulse
+        if send_controls_task.current_pulse is not None:
+            steering_val, remaining_time = send_controls_task.current_pulse
+            remaining_time -= dt
+            if remaining_time <= 0:
+                send_controls_task.current_pulse = None
+            else:
+                send_controls_task.current_pulse = (steering_val, remaining_time)
+
+        # If no active pulse, pop the next one from the queue
+        if send_controls_task.current_pulse is None and len(steering_queue) > 0:
+            steering_val, duration = steering_queue.pop(0)
+            send_controls_task.current_pulse = (steering_val, duration)
+            print(f"[Executor] Executing pulse: steering={steering_val:.1f} for {duration}s. Pending in queue: {len(steering_queue)}")
+
+        # Determine final steering value
+        if send_controls_task.current_pulse is not None:
+            steering_input = send_controls_task.current_pulse[0]
+        else:
+            steering_input = 0.0
 
     try:
         # Pack and send the control command
@@ -350,6 +336,8 @@ def send_controls_task():
         print(f"Control send error: {e}")
         control_conn = None
         mock_state['start_time'] = None
+        send_controls_task.current_pulse = None
+        send_controls_task.last_run_time = None
 
 
 # ---------------------------------------------------------
