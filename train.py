@@ -40,9 +40,10 @@ def main():
     print("Starting training...")
     results = model.train(
         data=YAML_PATH,
-        epochs=30,
+        epochs=40,
         imgsz=320,
-        batch=16,
+        batch=4,
+        lr0=0.01,
         workers=2,
         device=0 if YOLO().device == 'cuda' else 'cpu'  # Uses GPU if available, else CPU
     )
