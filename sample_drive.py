@@ -248,36 +248,53 @@ def send_controls_task():
     # Initialize start time on first connection
     if mock_state['start_time'] is None:
         mock_state['start_time'] = time.time()
-        print("[Mock Controls] Starting mock sequence: 2s Right, then alternate 3s Left / 3s Right.")
+        print("[Mock Controls] Starting mock sequence: 2 rights, then 3 lefts, 3 rights, 3 lefts ... repeating.")
 
     elapsed = time.time() - mock_state['start_time']
     
     # Move forward continuously
     acceleration_input = 1.0
     
-    # Mock steering:
-    # 0.0 to 2.0s -> Right
-    # 2.0 to 5.0s -> Left
-    # 5.0 to 8.0s -> Right
-    # ... and so on
-    if elapsed < 2.0:
-        steering_input = 1.0
-        dir_name = "RIGHT (Init)"
+    # Each shift has a total duration of 0.5s (0.2s active command, 0.3s neutral)
+    SHIFT_DURATION = 0.5
+    PULSE_DURATION = 0.2
+    
+    shift_index = int(elapsed / SHIFT_DURATION)
+    time_in_shift = elapsed % SHIFT_DURATION
+    
+    # Determine direction for this shift index
+    if shift_index == 0:
+        direction = 1.0
+        dir_name = "RIGHT (Init 1)"
+    elif shift_index == 1:
+        direction = 1.0
+        dir_name = "RIGHT (Init 2)"
     else:
-        cycle_time = (elapsed - 2.0) % 6.0
-        if cycle_time < 3.0:
-            steering_input = -1.0
-            dir_name = "LEFT"
+        j = shift_index - 2
+        if (j % 6) < 3:
+            direction = -1.0
+            dir_name = f"LEFT (Shift {j%6 + 1})"
         else:
-            steering_input = 1.0
-            dir_name = "RIGHT"
+            direction = 1.0
+            dir_name = f"RIGHT (Shift {j%6 - 2})"
+            
+    if time_in_shift < PULSE_DURATION:
+        steering_input = direction
+        state_name = dir_name
+    else:
+        steering_input = 0.0
+        state_name = f"NEUTRAL (after {dir_name})"
 
-    # Log status once per second
-    if not hasattr(send_controls_task, "last_log"):
-        send_controls_task.last_log = 0.0
-    if time.time() - send_controls_task.last_log >= 1.0:
-        print(f"[Mock Controls] Elapsed: {elapsed:.1f}s | Direction: {dir_name} (steering={steering_input})")
-        send_controls_task.last_log = time.time()
+    # Log status when transition happens
+    if not hasattr(send_controls_task, "last_shift_index"):
+        send_controls_task.last_shift_index = -1
+        send_controls_task.last_state_was_pulse = False
+        
+    is_pulse = (time_in_shift < PULSE_DURATION)
+    if (shift_index != send_controls_task.last_shift_index) or (is_pulse != send_controls_task.last_state_was_pulse):
+        print(f"[Mock Controls] Elapsed: {elapsed:.2f}s | Shift: {shift_index} | State: {state_name} (steering={steering_input})")
+        send_controls_task.last_shift_index = shift_index
+        send_controls_task.last_state_was_pulse = is_pulse
 
     try:
         # Pack and send the control command
