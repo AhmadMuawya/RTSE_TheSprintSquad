@@ -212,8 +212,26 @@ def processing_task():
         front_frame = shared_data['latest_front_frame']
     
     if front_frame is not None:
-        # write your processing here
-        pass
+        # Make a copy to avoid modifying the original frame while it's being accessed elsewhere
+        frame_to_process = front_frame.copy()
+        
+        # Run YOLO inference
+        results = yolo_model(frame_to_process, verbose=False)
+        
+        # Draw bounding boxes (annotated frame)
+        annotated_frame = results[0].plot()
+        
+        # Log detections
+        for box in results[0].boxes:
+            class_id = int(box.cls[0])
+            class_name = yolo_model.names[class_id]
+            conf = float(box.conf[0])
+            print(f"Detected {class_name} with confidence {conf:.2f}")
+
+        # Display the annotated frame
+        cv2.imshow("YOLO Detections", annotated_frame)
+        cv2.waitKey(1)
+
 
 def send_controls_task():
     #This is where you send the control commands to the car using the control_conn
