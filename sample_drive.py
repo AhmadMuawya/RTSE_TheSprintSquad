@@ -9,9 +9,9 @@ import select
 import ctypes
 from ultralytics import YOLO
 
-# Initialize YOLO model (will download yolov8n.pt if not present)
-print("Loading YOLOv8n model...")
-yolo_model = YOLO('yolov8n.pt')
+# Initialize custom trained YOLO model
+print("Loading custom YOLO model...")
+yolo_model = YOLO('best.pt')
 
 # ---------------------------------------------------------
 # Configuration
