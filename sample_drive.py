@@ -241,6 +241,49 @@ def processing_task():
         cv2.waitKey(1)
 
 
+def shift_L():
+    """
+    Shifts one lane to the left.
+    """
+    with data_lock:
+        if shared_data['current_lane'] > 1:
+            shared_data['current_lane'] -= 1
+            shared_data['steering_queue'].append((-1.0, 0.2))  # Pulse Left
+            shared_data['steering_queue'].append((0.0, 0.3))   # Neutral Rest
+            print(f"[Controls] Enqueued Left shift. Tracked lane is now {shared_data['current_lane']}.")
+        else:
+            print("[Controls] Left shift requested, but already in leftmost lane 1.")
+
+def shift_R():
+    """
+    Shifts one lane to the right.
+    """
+    with data_lock:
+        if shared_data['current_lane'] < 5:
+            shared_data['current_lane'] += 1
+            shared_data['steering_queue'].append((1.0, 0.2))   # Pulse Right
+            shared_data['steering_queue'].append((0.0, 0.3))   # Neutral Rest
+            print(f"[Controls] Enqueued Right shift. Tracked lane is now {shared_data['current_lane']}.")
+        else:
+            print("[Controls] Right shift requested, but already in rightmost lane 5.")
+
+def shift_F():
+    """
+    Sets acceleration input to forward/speed up.
+    """
+    with data_lock:
+        shared_data['current_accel'] = 1.0
+        print("[Controls] Acceleration state set to FORWARD (1.0).")
+
+def shift_B():
+    """
+    Sets acceleration input to reverse/braking.
+    """
+    with data_lock:
+        shared_data['current_accel'] = -1.0
+        print("[Controls] Acceleration state set to REVERSE/BRAKE (-1.0).")
+
+
 def send_controls_task():
     #This is where you send the control commands to the car using the control_conn
     global control_conn
