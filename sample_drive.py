@@ -239,12 +239,21 @@ def send_controls_task():
     if control_conn is None:
         return
     
-    #these are the variables used to control the car
-    #steering_input: -1.0 to 1.0 (left to right)
-    #acceleration_input: -1.0 to 1.0 (reverse to forward)
-    #this example always accelerate forward
     steering_input = 0.0
-    acceleration_input = 1.0
+    acceleration_input = 0.0
+    
+    # Read manual keyboard inputs using the keyboard library
+    # Acceleration (W / Up Arrow for forward, S / Down Arrow for reverse)
+    if keyboard.is_pressed('w') or keyboard.is_pressed('up'):
+        acceleration_input = 1.0
+    elif keyboard.is_pressed('s') or keyboard.is_pressed('down'):
+        acceleration_input = -1.0
+        
+    # Steering (A / Left Arrow for left, D / Right Arrow for right)
+    if keyboard.is_pressed('a') or keyboard.is_pressed('left'):
+        steering_input = -1.0
+    elif keyboard.is_pressed('d') or keyboard.is_pressed('right'):
+        steering_input = 1.0
 
     try:
         # Pack and send the control command
