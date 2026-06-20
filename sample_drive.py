@@ -32,6 +32,11 @@ shared_data = {
 data_lock = threading.Lock()
 is_running = True
 
+# Mock movement state tracking
+mock_state = {
+    'start_time': None
+}
+
 # ---------------------------------------------------------
 # Real-Time Scheduling Framework (Do not change this in your code)
 # ---------------------------------------------------------
