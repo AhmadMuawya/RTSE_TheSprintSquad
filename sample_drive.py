@@ -393,9 +393,41 @@ if __name__ == '__main__':
     t_controls.start()
     
     try:
+        print("\n=== Interactive Test Binds ===")
+        print("Keys 1-5: goto_lane(1-5)")
+        print("Key L  : shift_L()  |  Key R: shift_R()")
+        print("Key F  : shift_F()  |  Key B: shift_B()")
+        print("==============================\n")
         # You need this to keep the main thread alive, otherwise the program will exit immediately
         while is_running:
-            time.sleep(1)
+            if keyboard.is_pressed('1'):
+                goto_lane(1)
+                time.sleep(0.3)
+            elif keyboard.is_pressed('2'):
+                goto_lane(2)
+                time.sleep(0.3)
+            elif keyboard.is_pressed('3'):
+                goto_lane(3)
+                time.sleep(0.3)
+            elif keyboard.is_pressed('4'):
+                goto_lane(4)
+                time.sleep(0.3)
+            elif keyboard.is_pressed('5'):
+                goto_lane(5)
+                time.sleep(0.3)
+            elif keyboard.is_pressed('l'):
+                shift_L()
+                time.sleep(0.3)
+            elif keyboard.is_pressed('r'):
+                shift_R()
+                time.sleep(0.3)
+            elif keyboard.is_pressed('f'):
+                shift_F()
+                time.sleep(0.3)
+            elif keyboard.is_pressed('b'):
+                shift_B()
+                time.sleep(0.3)
+            time.sleep(0.05)
     except KeyboardInterrupt:
         print("\nKeyboard Interrupt detected. Stopping system...")
         is_running = False
