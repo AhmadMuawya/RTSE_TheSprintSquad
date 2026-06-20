@@ -40,7 +40,7 @@ def main():
     print("Starting training...")
     results = model.train(
         data=YAML_PATH,
-        epochs=40,
+        epochs=20,
         imgsz=320,
         batch=4,
         lr0=0.01,
