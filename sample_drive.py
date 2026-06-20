@@ -27,7 +27,10 @@ shared_data = {
     'latest_front_frame': None,
     'latest_back_frame': None,
     'steering_input' : 0.0,
-    'acceleration_input' : 0.0
+    'acceleration_input' : 0.0,
+    'current_lane': 3,
+    'current_accel': 1.0,
+    'steering_queue': []  # elements are: [steering_value, duration_seconds]
 }
 data_lock = threading.Lock()
 is_running = True
