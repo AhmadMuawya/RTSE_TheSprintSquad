@@ -17,10 +17,26 @@ class DriverW2(BaseDriver):
             current_lane = self.shared_data['current_lane']
 
         if front_frame is not None:
-            results = self.model(front_frame, verbose=False, conf=0.25, imgsz=640)
-
             annotated_frame = front_frame.copy()
             frame_h, frame_w = annotated_frame.shape[:2]
+
+            # --- Detect Dark State ---
+            gray = cv2.cvtColor(front_frame, cv2.COLOR_BGR2GRAY)
+            avg_brightness = cv2.mean(gray)[0]
+
+            if avg_brightness < 40.0:  # Threshold for "dark"
+                print(f"[Dark State] Brightness is {avg_brightness:.1f}. Taking a break...")
+                with self.data_lock:
+                    if self.shared_data['current_accel'] != -1.0:
+                        self.shared_data['current_accel'] = -1.0
+                
+                cv2.putText(annotated_frame, "DARK STATE - BRAKING", (50, 50), cv2.FONT_HERSHEY_SIMPLEX, 1.0, (0, 0, 255), 2)
+                cv2.imshow("W2 - Cop Evader", cv2.resize(annotated_frame, (640, 480)))
+                cv2.waitKey(1)
+                return  # Skip YOLO inference and steering
+
+            # --- Normal Processing ---
+            results = self.model(front_frame, verbose=False, conf=0.25, imgsz=640)
 
             # --- Configuration ---
             lane_width = frame_w // 5
