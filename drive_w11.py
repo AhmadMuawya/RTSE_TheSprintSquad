@@ -98,21 +98,11 @@ class DriverW11(BaseDriver):
                     # YOLO temporarily lost the obstacle but we remember it's still dangerous
                     lane_scores[i] = SCORE_OBSTACLE
 
-            # OPT #2: Dynamic speed control
-            # Count how many lanes are dangerous in the immediate path
-            dangerous_count = sum(1 for s in lane_scores if s < 0)
-            if dangerous_count >= 3:
-                # Heavy obstacle wall - slow down to give more reaction time
-                with self.data_lock:
-                    if self.shared_data['current_accel'] != -1.0:
-                        print("[Speed] Dense obstacle wall detected! Braking.")
-                        self.shared_data['current_accel'] = -1.0
-            else:
-                # Road is clear enough - ensure we're accelerating
-                with self.data_lock:
-                    if self.shared_data['current_accel'] != 1.0:
-                        print("[Speed] Road clear. Accelerating.")
-                        self.shared_data['current_accel'] = 1.0
+            # OPT #2: Dynamic speed control removed - will be reimplemented later.
+            # Car always drives at full forward acceleration.
+            with self.data_lock:
+                if self.shared_data['current_accel'] != 1.0:
+                    self.shared_data['current_accel'] = 1.0
 
             # --- Draw lane score HUD ---
             for i, s in enumerate(lane_scores):
