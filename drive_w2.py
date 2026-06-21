@@ -23,20 +23,30 @@ class DriverW2(BaseDriver):
             # --- Detect Dark State ---
             if not hasattr(self, 'is_dark'):
                 self.is_dark = False
+                self.dark_start_time = 0
 
             gray = cv2.cvtColor(front_frame, cv2.COLOR_BGR2GRAY)
             avg_brightness = cv2.mean(gray)[0]
 
             if avg_brightness < 40.0:  # Threshold for "dark"
                 if not self.is_dark:
-                    print(f"[Dark State] Brightness is {avg_brightness:.1f}. Hitting brake once!")
+                    print(f"[Dark State] Brightness is {avg_brightness:.1f}. Hitting brake for max 1s!")
                     self.shift_B()
                     self.is_dark = True
+                    self.dark_start_time = now
+                elif self.is_dark and (now - self.dark_start_time >= 1.0):
+                    with self.data_lock:
+                        if self.shared_data['current_accel'] != 1.0:
+                            print("[Dark State] 1 second limit reached. Resuming acceleration early!")
+                            self.shift_F()
+                
                 cv2.putText(annotated_frame, "DARK STATE", (50, 50), cv2.FONT_HERSHEY_SIMPLEX, 1.0, (0, 0, 255), 2)
             else:
                 if self.is_dark:
-                    print("[Dark State] Over. Resuming acceleration.")
-                    self.shift_F()
+                    with self.data_lock:
+                        if self.shared_data['current_accel'] != 1.0:
+                            print("[Dark State] Over. Resuming acceleration.")
+                            self.shift_F()
                     self.is_dark = False
 
             # --- Normal Processing ---
