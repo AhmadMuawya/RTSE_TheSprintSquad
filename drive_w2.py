@@ -16,10 +16,10 @@ class DriverW2(BaseDriver):
 
         # --- Camera / perspective constants ---
         self.VP_X               = 320
-        self.VP_Y               = 150
+        self.VP_Y               = 120   # Lowered horizon to detect tokens earlier
         self.BOTTOM_LANE_WIDTH  = 180
 
-        self.ACTION_ZONE_TOP    = self.VP_Y + 20   # 170 px
+        self.ACTION_ZONE_TOP    = self.VP_Y   # Start action zone right at the horizon
         self.ACTION_ZONE_BOT    = 480
 
         # --- Lane utility tuning ---
@@ -31,8 +31,8 @@ class DriverW2(BaseDriver):
 
         # Priority penalties
         self.RED_PENALTY        = 4000
-        self.YELLOW_PENALTY     = 2500
-        self.UNKNOWN_PENALTY    = 800
+        self.YELLOW_PENALTY     = 4000  # Increased to match red
+        self.UNKNOWN_PENALTY    = 1500  # Increased
 
         # Center preference for survival / escape options
         self.CENTER_BONUS       = [0, 8, 16, 8, 0]
@@ -43,11 +43,11 @@ class DriverW2(BaseDriver):
         self.MIN_SHIFT_INTERVAL = 0.05
 
         # Memory durations (short = responsive)
-        self.LANE_MEMORY_DUR    = 0.12
-        self.EXTREME_MEMORY_DUR = 0.35
+        self.LANE_MEMORY_DUR    = 0.15
+        self.EXTREME_MEMORY_DUR = 0.50
 
         # Extreme movement prediction
-        self.EXTREME_PREDICT_FRAMES = 2.5
+        self.EXTREME_PREDICT_FRAMES = 6.0  # Increased to predict chasing cars further into the future
 
         # --- Dark-state ---
         self.DARK_THRESHOLD     = 30
@@ -233,9 +233,22 @@ class DriverW2(BaseDriver):
                 has_extreme = True
                 current_extreme_positions[class_name].append((cx, cy))
 
-                # Extreme threat in current lane.
-                lane_scores[idx] = min(lane_scores[idx], self.SCORE_EXTREME)
-                self._lane_extreme_until[idx] = max(self._lane_extreme_until[idx], now + self.EXTREME_MEMORY_DUR)
+                # Extreme threat covers its entire bounding box width!
+                l_left = self._get_lane_at(x1, cy, current_lane)
+                l_right = self._get_lane_at(x2, cy, current_lane)
+                
+                # Ensure they are within bounds
+                start_lane = max(1, min(5, l_left))
+                end_lane = max(1, min(5, l_right))
+                
+                # If they are out of order (due to perspective), swap them
+                if start_lane > end_lane:
+                    start_lane, end_lane = end_lane, start_lane
+
+                for ex_lane in range(start_lane, end_lane + 1):
+                    ex_idx = ex_lane - 1
+                    lane_scores[ex_idx] = min(lane_scores[ex_idx], self.SCORE_EXTREME)
+                    self._lane_extreme_until[ex_idx] = max(self._lane_extreme_until[ex_idx], now + self.EXTREME_MEMORY_DUR)
 
                 # Predict motion and mark the future lane too.
                 prev = self._match_prev_extreme(class_name, cx, cy)
@@ -249,10 +262,19 @@ class DriverW2(BaseDriver):
 
                 pred_cx = int(cx + vx * self.EXTREME_PREDICT_FRAMES)
                 pred_cy = int(cy + vy * self.EXTREME_PREDICT_FRAMES)
+                pred_x1 = int(x1 + vx * self.EXTREME_PREDICT_FRAMES)
+                pred_x2 = int(x2 + vx * self.EXTREME_PREDICT_FRAMES)
 
-                pred_lane = self._get_lane_at(pred_cx, pred_cy, current_lane)
-                if 1 <= pred_lane <= 5:
-                    pidx = pred_lane - 1
+                p_left = self._get_lane_at(pred_x1, pred_cy, current_lane)
+                p_right = self._get_lane_at(pred_x2, pred_cy, current_lane)
+                p_start = max(1, min(5, p_left))
+                p_end = max(1, min(5, p_right))
+                
+                if p_start > p_end:
+                    p_start, p_end = p_end, p_start
+                    
+                for p_lane in range(p_start, p_end + 1):
+                    pidx = p_lane - 1
                     self._lane_extreme_until[pidx] = max(
                         self._lane_extreme_until[pidx],
                         now + self.EXTREME_MEMORY_DUR
