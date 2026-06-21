@@ -23,10 +23,13 @@ class DriverW11(BaseDriver):
             frame_h, frame_w = annotated_frame.shape[:2]
 
             # --- Configuration ---
-            lane_width = frame_w // 5
-            action_zone_top = 50               # OPT #4: Extended horizon - see threats earlier
+            VP_X = frame_w // 2                  # 320 (Camera center)
+            VP_Y = 150                           # Horizon line (approx)
+            BOTTOM_LANE_WIDTH = 180              # How wide a lane is at the bottom of the screen
+
+            action_zone_top = VP_Y + 20          # Start tracking just below the horizon
             action_zone_bot = 480
-            cooldown = 0.6                     # OPT #3: Faster reaction time (down from 1.0s)
+            cooldown = 0.6                     # OPT #3: Faster reaction time
             LANE_MEMORY_DURATION = 0.5         # OPT #5: Temporal smoothing duration in seconds
 
             # Token scoring weights (Green vs Not-Green)
@@ -46,11 +49,36 @@ class DriverW11(BaseDriver):
             closest_tokens = [None] * 5  # (score, token_cy) for the token nearest the car per lane
             raw_lane_scores = [0] * 5
 
-            # Draw action zone and lane dividers
-            cv2.rectangle(annotated_frame, (0, action_zone_top), (frame_w, action_zone_bot), (80, 80, 80), 1)
-            for i in range(1, 5):
-                cv2.line(annotated_frame, (i * lane_width, action_zone_top),
-                         (i * lane_width, action_zone_bot), (50, 50, 50), 1)
+            def get_lane_at(x, y, cur_lane):
+                # Find the width of a lane at this specific Y coordinate
+                if y <= VP_Y:
+                    return cur_lane # Too close to horizon to tell reliably
+                
+                scale = (y - VP_Y) / (action_zone_bot - VP_Y)
+                lane_width_at_y = BOTTOM_LANE_WIDTH * scale
+                
+                # Offset in pixels from the center of the screen
+                offset_pixels = x - VP_X
+                # Convert to offset in lanes
+                offset_lanes = round(offset_pixels / lane_width_at_y)
+                
+                # Absolute lane on the map (1 to 5)
+                return cur_lane + offset_lanes
+
+            # Draw action zone top/bot lines
+            cv2.line(annotated_frame, (0, action_zone_top), (frame_w, action_zone_top), (80, 80, 80), 1)
+            cv2.line(annotated_frame, (0, action_zone_bot), (frame_w, action_zone_bot), (80, 80, 80), 1)
+
+            # Draw 3D perspective lines for visual debugging
+            # We draw lines at boundaries offset -2.5, -1.5, -0.5, +0.5, +1.5, +2.5 from the center
+            for offset in range(-2, 4):
+                boundary_offset = offset - 0.5
+                bot_x = int(VP_X + boundary_offset * BOTTOM_LANE_WIDTH)
+                
+                scale_top = (action_zone_top - VP_Y) / (action_zone_bot - VP_Y)
+                top_x = int(VP_X + boundary_offset * BOTTOM_LANE_WIDTH * scale_top)
+                
+                cv2.line(annotated_frame, (top_x, action_zone_top), (bot_x, action_zone_bot), (50, 50, 50), 1)
 
             for box in results[0].boxes:
                 x1, y1, x2, y2 = map(int, box.xyxy[0])
@@ -79,10 +107,13 @@ class DriverW11(BaseDriver):
                             cv2.FONT_HERSHEY_SIMPLEX, 0.4, color, 1)
 
                 if in_action_zone and score != 0:
-                    lane_idx = min(4, max(0, token_cx // lane_width))
-                    # Closest-token-wins: only the nearest token to the car determines the lane score
-                    if closest_tokens[lane_idx] is None or token_cy > closest_tokens[lane_idx][1]:
-                        closest_tokens[lane_idx] = (score, token_cy)
+                    absolute_lane = get_lane_at(token_cx, token_cy, current_lane)
+                    # Only map it if it physically belongs to one of our 5 tracking lanes
+                    if 1 <= absolute_lane <= 5:
+                        lane_idx = absolute_lane - 1
+                        # Closest-token-wins: only the nearest token to the car determines the lane score
+                        if closest_tokens[lane_idx] is None or token_cy > closest_tokens[lane_idx][1]:
+                            closest_tokens[lane_idx] = (score, token_cy)
 
             for i in range(5):
                 if closest_tokens[i] is not None:
@@ -104,20 +135,21 @@ class DriverW11(BaseDriver):
                 if self.shared_data['current_accel'] != 1.0:
                     self.shared_data['current_accel'] = 1.0
 
-            # --- Draw lane score HUD ---
+            # --- Draw perspective HUD ---
             for i, s in enumerate(lane_scores):
-                hud_x = i * lane_width + 4
+                absolute_lane = i + 1
+                offset = absolute_lane - current_lane
+                hud_x = int(VP_X + offset * BOTTOM_LANE_WIDTH - 15)
+                hud_x = max(0, min(frame_w - 40, hud_x)) # clamp to screen
                 hud_y = action_zone_bot - 8
                 hud_color = (0, 255, 0) if s > 0 else (0, 0, 255) if s < 0 else (180, 180, 180)
                 cv2.putText(annotated_frame, f"L{i+1}:{s:+d}", (hud_x, hud_y),
-                            cv2.FONT_HERSHEY_SIMPLEX, 0.38, hud_color, 1)
+                            cv2.FONT_HERSHEY_SIMPLEX, 0.4, hud_color, 2)
 
-            # Mark current lane
-            cur_lane_x1 = (current_lane - 1) * lane_width
-            cv2.rectangle(annotated_frame, (cur_lane_x1, action_zone_top),
-                          (cur_lane_x1 + lane_width, action_zone_bot), (255, 255, 0), 2)
-            cv2.putText(annotated_frame, f"L{current_lane}", (cur_lane_x1 + 5, action_zone_top + 18),
-                        cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 0), 1)
+            # Mark current lane explicitly on HUD
+            cur_lane_x = int(VP_X - 15)
+            cv2.putText(annotated_frame, f"[{current_lane}]", (cur_lane_x, action_zone_bot - 25),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 0), 2)
 
             # --- OPT #1: Multi-Lane Pathfinding Decision Logic ---
             if now - self.last_shift_time > cooldown:
