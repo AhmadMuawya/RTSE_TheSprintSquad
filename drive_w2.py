@@ -21,19 +21,23 @@ class DriverW2(BaseDriver):
             frame_h, frame_w = annotated_frame.shape[:2]
 
             # --- Detect Dark State ---
+            if not hasattr(self, 'is_dark'):
+                self.is_dark = False
+
             gray = cv2.cvtColor(front_frame, cv2.COLOR_BGR2GRAY)
             avg_brightness = cv2.mean(gray)[0]
 
             if avg_brightness < 40.0:  # Threshold for "dark"
-                print(f"[Dark State] Brightness is {avg_brightness:.1f}. Taking a break...")
-                with self.data_lock:
-                    if self.shared_data['current_accel'] != -1.0:
-                        self.shared_data['current_accel'] = -1.0
-                
-                cv2.putText(annotated_frame, "DARK STATE - BRAKING", (50, 50), cv2.FONT_HERSHEY_SIMPLEX, 1.0, (0, 0, 255), 2)
-                cv2.imshow("W2 - Cop Evader", cv2.resize(annotated_frame, (640, 480)))
-                cv2.waitKey(1)
-                return  # Skip YOLO inference and steering
+                if not self.is_dark:
+                    print(f"[Dark State] Brightness is {avg_brightness:.1f}. Hitting brake once!")
+                    self.shift_B()
+                    self.is_dark = True
+                cv2.putText(annotated_frame, "DARK STATE", (50, 50), cv2.FONT_HERSHEY_SIMPLEX, 1.0, (0, 0, 255), 2)
+            else:
+                if self.is_dark:
+                    print("[Dark State] Over. Resuming acceleration.")
+                    self.shift_F()
+                    self.is_dark = False
 
             # --- Normal Processing ---
             results = self.model(front_frame, verbose=False, conf=0.25, imgsz=640)
@@ -119,11 +123,6 @@ class DriverW2(BaseDriver):
                 elif now < self.lane_danger_until[i]:
                     # Keep the severity of the danger even if it flickers out
                     lane_scores[i] = self.lane_danger_score[i]
-
-            # Car always drives at full forward acceleration.
-            with self.data_lock:
-                if self.shared_data['current_accel'] != 1.0:
-                    self.shared_data['current_accel'] = 1.0
 
             # --- Draw lane score HUD ---
             for i, s in enumerate(lane_scores):
