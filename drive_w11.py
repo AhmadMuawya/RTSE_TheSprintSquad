@@ -34,50 +34,36 @@ class DriverW11(BaseDriver):
 
             # Token scoring weights (Green vs Not-Green)
             SCORE_GREEN    =  50
-            SCORE_OBSTACLE = -100
+            SCORE_OBSTACLE = -500 # Increased penalty to avoid red/yellow better
 
             now = time.time()
-
-            # --- Initialize persistent state ---
+            # ...
+            # Keep everything exactly the same down to the YOLO loop
             if not hasattr(self, 'last_shift_time'):
                 self.last_shift_time = 0
-            # OPT #5: Lane memory - stores time when each lane was last marked dangerous
             if not hasattr(self, 'lane_danger_until'):
                 self.lane_danger_until = [0.0] * 5
 
-            # --- Build Raw Lane Scores from YOLO detections ---
-            closest_tokens = [None] * 5  # (score, token_cy) for the token nearest the car per lane
+            closest_tokens = [None] * 5
             raw_lane_scores = [0] * 5
 
             def get_lane_at(x, y, cur_lane):
-                # Find the width of a lane at this specific Y coordinate
                 if y <= VP_Y:
-                    return cur_lane # Too close to horizon to tell reliably
-                
+                    return cur_lane
                 scale = (y - VP_Y) / (action_zone_bot - VP_Y)
                 lane_width_at_y = BOTTOM_LANE_WIDTH * scale
-                
-                # Offset in pixels from the center of the screen
                 offset_pixels = x - VP_X
-                # Convert to offset in lanes
                 offset_lanes = round(offset_pixels / lane_width_at_y)
-                
-                # Absolute lane on the map (1 to 5)
                 return cur_lane + offset_lanes
 
-            # Draw action zone top/bot lines
             cv2.line(annotated_frame, (0, action_zone_top), (frame_w, action_zone_top), (80, 80, 80), 1)
             cv2.line(annotated_frame, (0, action_zone_bot), (frame_w, action_zone_bot), (80, 80, 80), 1)
 
-            # Draw 3D perspective lines for visual debugging
-            # We draw lines at boundaries offset -2.5, -1.5, -0.5, +0.5, +1.5, +2.5 from the center
             for offset in range(-2, 4):
                 boundary_offset = offset - 0.5
                 bot_x = int(VP_X + boundary_offset * BOTTOM_LANE_WIDTH)
-                
                 scale_top = (action_zone_top - VP_Y) / (action_zone_bot - VP_Y)
                 top_x = int(VP_X + boundary_offset * BOTTOM_LANE_WIDTH * scale_top)
-                
                 cv2.line(annotated_frame, (top_x, action_zone_top), (bot_x, action_zone_bot), (50, 50, 50), 1)
 
             for box in results[0].boxes:
@@ -95,8 +81,11 @@ class DriverW11(BaseDriver):
                     color = (0, 255, 0)
                     score = SCORE_GREEN
                 elif class_name == "player":
-                    color = (220, 220, 220)
+                    color = (255, 255, 255)
                     score = 0
+                    # Draw a full-screen crosshair originating from the player's center!
+                    cv2.line(annotated_frame, (token_cx, 0), (token_cx, frame_h), (255, 255, 255), 1)
+                    cv2.line(annotated_frame, (0, token_cy), (frame_w, token_cy), (255, 255, 255), 1)
                 else:
                     color = (0, 0, 255)
                     score = SCORE_OBSTACLE
