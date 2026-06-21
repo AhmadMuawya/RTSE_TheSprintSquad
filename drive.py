@@ -62,9 +62,11 @@ class BaseDriver:
             'latest_front_frame': None,
             'latest_back_frame': None,
             'current_lane': 3,
+            'target_lane': 3,
             'current_accel': 1.0,
             'steering_queue': []
         }
+        self.shift_in_progress = False
         self.data_lock = threading.RLock()
         self.is_running = True
         self.model_path = model_path
@@ -191,19 +193,31 @@ class BaseDriver:
 
     def shift_L(self):
         with self.data_lock:
-            if self.shared_data['current_lane'] > 1:
-                self.shared_data['current_lane'] -= 1
+            if self.shift_in_progress:
+                return False
+                
+            if self.shared_data['target_lane'] > 1:
+                self.shared_data['target_lane'] -= 1
+                self.shift_in_progress = True
                 self.shared_data['steering_queue'].append((-1.0, 0.2))  # Pulse Left
                 self.shared_data['steering_queue'].append((0.0, 0.3))   # Neutral Rest
-                print(f"[Controls] Enqueued Left shift. Tracked lane is now {self.shared_data['current_lane']}.")
+                print(f"[Controls] Enqueued Left shift. Target lane is now {self.shared_data['target_lane']}.")
+                return True
+        return False
 
     def shift_R(self):
         with self.data_lock:
-            if self.shared_data['current_lane'] < 5:
-                self.shared_data['current_lane'] += 1
+            if self.shift_in_progress:
+                return False
+                
+            if self.shared_data['target_lane'] < 5:
+                self.shared_data['target_lane'] += 1
+                self.shift_in_progress = True
                 self.shared_data['steering_queue'].append((1.0, 0.2))   # Pulse Right
                 self.shared_data['steering_queue'].append((0.0, 0.3))   # Neutral Rest
-                print(f"[Controls] Enqueued Right shift. Tracked lane is now {self.shared_data['current_lane']}.")
+                print(f"[Controls] Enqueued Right shift. Target lane is now {self.shared_data['target_lane']}.")
+                return True
+        return False
 
     def shift_F(self):
         with self.data_lock:
@@ -218,16 +232,15 @@ class BaseDriver:
     def goto_lane(self, target_lane):
         target_lane = max(1, min(5, target_lane))
         with self.data_lock:
-            current_lane = self.shared_data['current_lane']
-            diff = target_lane - current_lane
-            if diff > 0:
-                print(f"[Controls] goto_lane({target_lane}) from {current_lane}. Enqueuing {diff} Right shifts.")
-                for _ in range(diff):
-                    self.shift_R()
-            elif diff < 0:
-                print(f"[Controls] goto_lane({target_lane}) from {current_lane}. Enqueuing {abs(diff)} Left shifts.")
-                for _ in range(abs(diff)):
-                    self.shift_L()
+            if self.shift_in_progress:
+                return False
+                
+            current = self.shared_data['current_lane']
+            if target_lane > current:
+                return self.shift_R()
+            elif target_lane < current:
+                return self.shift_L()
+        return False
 
     def send_controls_task(self):
         if self.control_conn is None:
@@ -261,6 +274,11 @@ class BaseDriver:
                 self.current_pulse = (steering_val, duration)
                 print(f"[Executor] Executing pulse: steering={steering_val:.1f} for {duration}s.")
 
+            if self.shift_in_progress and self.current_pulse is None and len(steering_queue) == 0:
+                self.shared_data['current_lane'] = self.shared_data['target_lane']
+                self.shift_in_progress = False
+                print(f"[Controls] Shift complete. Physically arrived in L{self.shared_data['current_lane']}.")
+
             if self.current_pulse is not None:
                 steering_input = self.current_pulse[0]
             else:
@@ -282,7 +300,7 @@ class BaseDriver:
         
         t_front = RTTask("ReadFrontCamera", 0.005, TaskPriority.HIGH, self.read_front_camera_task, self)
         t_back = RTTask("ReadBackCamera", 0.005, TaskPriority.HIGH, self.read_back_camera_task, self)
-        t_proc = RTTask("Processing", 0.005, TaskPriority.MEDIUM, self.processing_task, self)
+        t_proc = RTTask("Processing", 0.03, TaskPriority.MEDIUM, self.processing_task, self)
         t_ctrl = RTTask("SendControls", 0.005, TaskPriority.HIGH, self.send_controls_task, self)
         
         t_front.start()
