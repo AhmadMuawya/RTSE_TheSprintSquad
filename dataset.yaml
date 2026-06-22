@@ -1,0 +1,11 @@
+names:
+  0: chasing
+  1: cop
+  2: green
+  3: player
+  4: red
+  5: unkown
+  6: yellow
+path: C:\Users\User\Documents\VS\VS C++\RTSE_Phase_1_V3.0\dataset
+train: images/train
+val: images/val

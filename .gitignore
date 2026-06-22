@@ -3,3 +3,6 @@
 /bin
 /obj
 /Assets/Plugins/TextMesh Pro
+__pycache__/
+*.pt
+*.onnx
